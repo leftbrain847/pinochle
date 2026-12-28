@@ -21,7 +21,7 @@ node --test
 - Live: none yet (not hosted)
 - Day snapshot: `snapshots/2026-12-27 - Pinochle.html` (frozen; never edited)
 - Living version: `live/Pinochle.html` (from the first later change)
-- Public: yes (J, 2026-12-28). The day was frozen before that, so index.yml's sprint log entry publishes it; later `--live` pages opt in from `sprint.config.json`
+- Public: yes (J, 2026-12-28). The day was frozen before that, so index.yml's sprint log entry publishes it; later `--live` pages opt in from `sprint.config.json`. That entry needs `latest_file: live/Pinochle.html` added with the first living version, or the tile keeps the day build
 
 ## Ship a sprint day
 Set `project` in `sprint.config.json`, then freeze the day's page:
