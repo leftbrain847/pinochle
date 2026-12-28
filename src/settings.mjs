@@ -19,6 +19,12 @@ export function defaultSetup() {
 
 export const seatName = (p, i) => p.name.trim() || (p.ai ? SETUP.computerNames : SETUP.personNames)[i];
 
+// The three names for a game; a repeat gets its seat number, so "Pass to Ann" is never ambiguous.
+export function gameNames(players) {
+  const names = players.map(seatName);
+  return names.map((n, i) => (names.indexOf(n) === i ? n : `${n} (${i + 1})`));
+}
+
 function read(raw) {
   try { return JSON.parse(raw); } catch { return null; }
 }

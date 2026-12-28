@@ -2,11 +2,12 @@
 // Rules live in engine.mjs, the computer players in ai.mjs, saved choices in settings.mjs.
 import { RANK_NAMES, RULES, SUITS, SUIT_NAMES, act, cardName, currentLegal, meldOf, newGame, nextBid, rankOf, suitOf, viewFor, winning } from './engine.mjs';
 import { decide } from './ai.mjs';
-import { SETUP, parseGame, parseSetup, seatName } from './settings.mjs';
+import { SETUP, parseGame, gameNames, parseSetup, seatName } from './settings.mjs';
 
 export const UI = {
   aiDelayMs: 650, // a computer player's pause before it acts
   trickMs: 1300, // how long a finished trick stays on the table
+  settleMs: 400, // a new screen ignores taps this long, so a double tap can't skip it
   cardWidth: 52, // px; matches .card in style.css
   suitOrder: [0, 1, 2, 3], // black and red alternate
 };
@@ -35,6 +36,7 @@ let shown = null; // the person whose cards are face up
 let picked = []; // cards lifted out of the hand
 let bidAmount = 0;
 let timer = 0;
+let phaseAt = 0; // when the current screen appeared
 
 const people = () => game.players.flatMap((p, i) => (p.ai ? [] : [i]));
 const alone = () => people().length === 1;
@@ -42,12 +44,16 @@ const isPublic = () => ['meld', 'handEnd', 'gameEnd'].includes(game.phase);
 const nameOf = (i) => game.players[i].name;
 
 function commit(action) {
+  const before = game.phase;
   game = act(game, action);
+  if (game.phase !== before) phaseAt = performance.now();
   picked = [];
   bidAmount = nextBid(game);
   store.set(SETUP.saveKey, JSON.stringify(game));
   render();
 }
+
+const settled = (action) => () => { if (performance.now() - phaseAt >= UI.settleMs) commit(action); };
 
 // ---------- Drawing ----------
 
@@ -148,8 +154,8 @@ function drawHand(covered) {
 function drawActions(covered) {
   const box = $('actions');
   const note = (text) => box.replaceChildren(el('p', { cls: 'sub' }, text));
-  if (game.phase === 'meld') return box.replaceChildren(button(`${nameOf(game.bidder)} leads: start play`, () => commit({ type: 'startPlay' }), 'primary'));
-  if (game.phase === 'handEnd') return box.replaceChildren(button('Next hand', () => commit({ type: 'nextHand' }), 'primary'));
+  if (game.phase === 'meld') return box.replaceChildren(button(`${nameOf(game.bidder)} leads: start play`, settled({ type: 'startPlay' }), 'primary'));
+  if (game.phase === 'handEnd') return box.replaceChildren(button('Next hand', settled({ type: 'nextHand' }), 'primary'));
   if (game.phase === 'gameEnd') return box.replaceChildren(button('New game', openSetup, 'primary'));
   if (game.phase === 'trick') return note(`${nameOf(winning(game.trick, game.trump).seat)} takes the trick`);
   if (covered) return note(`${nameOf(game.turn)}'s turn`);
@@ -232,7 +238,8 @@ function closeSheets() {
 
 function start() {
   store.set(SETUP.key, JSON.stringify(setup));
-  const players = setup.players.map((p, i) => ({ name: seatName(p, i), ai: p.ai }));
+  const names = gameNames(setup.players);
+  const players = setup.players.map((p, i) => ({ name: names[i], ai: p.ai }));
   const [seed, dealer] = crypto.getRandomValues(new Uint32Array(2));
   game = newGame({ players, target: setup.target, mustBeat: setup.mustBeat, seed, dealer: dealer % RULES.seats });
   shown = null;
@@ -266,5 +273,10 @@ $('setup-close').addEventListener('click', closeSheets);
 $('start').addEventListener('click', start);
 $('rules-btn').addEventListener('click', () => { clearTimeout(timer); drawRules(); $('rules').hidden = false; });
 $('rules-close').addEventListener('click', closeSheets);
-addEventListener('resize', render);
-if (game) render(); else openSetup();
+addEventListener('resize', () => { if (game) render(); });
+try {
+  if (game) render(); else openSetup();
+} catch { // a save that parses but can't be drawn: start over
+  game = null;
+  openSetup();
+}

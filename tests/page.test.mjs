@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { build } from '../scripts/build.mjs';
 import { newGame } from '../src/engine.mjs';
-import { SETUP, defaultSetup, parseGame, parseSetup, seatName } from '../src/settings.mjs';
+import { SETUP, defaultSetup, gameNames, parseGame, parseSetup, seatName } from '../src/settings.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -21,6 +21,7 @@ test('builds one page that fetches nothing, and a site with an offline copy', ()
     assert.doesNotMatch(html, /https?:|\bfetch\(|<link|\ssrc=|@import|url\(|serviceWorker|\/\*(STYLE|SCRIPT)\*\/|<!--HEAD-->/);
     const sw = readFileSync(join(out, 'dist/site/sw.js'), 'utf8');
     new vm.Script(sw);
+    assert.match(sw, /cache: 'reload'/);
     assert.match(sw, /\$\{PREFIX\}[0-9a-f]{12}`/);
     assert.match(readFileSync(join(out, 'dist/site/index.html'), 'utf8'), /serviceWorker\.register\('sw\.js'\)/);
   } finally { rmSync(out, { recursive: true }); }
@@ -32,6 +33,7 @@ test('saved choices fall back one at a time, and one seat is always a person', (
   const s = parseSetup(JSON.stringify({ players: [{ name: 'x'.repeat(50), ai: true }, { ai: true }, { ai: true }], target: 7, mustBeat: 'always' }));
   assert.deepEqual([s.players[0].ai, s.players[0].name.length, s.target, s.mustBeat], [false, SETUP.nameMax, 1000, 'always']);
   assert.equal(seatName({ name: '  ', ai: true }, 1), 'Bea');
+  assert.deepEqual(gameNames([{ name: 'Ann' }, { name: 'Ann ' }, { name: '', ai: true }]), ['Ann', 'Ann (2)', 'Cal']);
 });
 
 test('a damaged save is ignored', () => {

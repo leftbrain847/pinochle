@@ -54,6 +54,18 @@ test('known voids are true of the real hands', () => {
   });
 });
 
+test('no decision in a whole game changes when the hidden cards are dealt another way', () => {
+  const rand = rng(3);
+  playGame({ seed: 21, target: 500 }, (g) => {
+    if (!['trump', 'bury', 'play'].includes(g.phase)) return;
+    const view = viewFor(g, g.turn);
+    const other = structuredClone(g);
+    if (g.phase === 'play') Object.assign(other, dealUnseen(view, rand));
+    else { const [a, b] = [0, 1, 2].filter((i) => i !== g.turn); [other.hands[a], other.hands[b]] = [other.hands[b], other.hands[a]]; }
+    assert.deepEqual(decide(viewFor(other, g.turn)), decide(view));
+  });
+});
+
 test('a computer player decides the same whatever the hidden cards are', () => {
   let g = newGame({ players, seed: 5 });
   const swapped = structuredClone(g);
