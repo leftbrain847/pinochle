@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Pinochle</title>
+<meta name="claude:search" content="Three-handed pinochle to play on one device: pass and play for three people, or fill up to two seats with computer players. Bid for the kitty, name trump, lay down meld and take tricks. Works offline.">
+<!--HEAD-->
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>Pinochle</h1>
+    <div class="top-btns">
+      <button class="icon" id="rules-btn" type="button">Rules</button>
+      <button class="icon" id="new-btn" type="button">New game</button>
+    </div>
+  </header>
+  <section class="stats" id="seats" aria-label="Scores"></section>
+  <p class="line" id="line"></p>
+  <section class="stage" id="stage" aria-live="polite"></section>
+  <section class="actions" id="actions" aria-label="Your move"></section>
+  <section class="hand" id="hand" aria-label="Your cards"></section>
+  <div class="scrim" id="setup" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+      <div class="sheet-head"><h2 id="setup-title">New game</h2><button type="button" class="quiet" id="setup-close">Cancel</button></div>
+      <div class="sheet-body" id="setup-body"></div>
+      <button type="button" class="primary wide" id="start">Deal</button>
+    </div>
+  </div>
+  <div class="scrim" id="rules" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <div class="sheet-head"><h2 id="rules-title">Rules</h2><button type="button" class="primary" id="rules-close">Done</button></div>
+      <div class="sheet-body prose" id="rules-body"></div>
+    </div>
+  </div>
+</main>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

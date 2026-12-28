@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Pinochle</title>
+<meta name="claude:search" content="Three-handed pinochle to play on one device: pass and play for three people, or fill up to two seats with computer players. Bid for the kitty, name trump, lay down meld and take tricks. Works offline.">
+<style>
+:root {
+  --bg: #f4f3f0;
+  --panel: #ffffff;
+  --ink: #1d1d1f;
+  --muted: #8a8780;
+  --line: #e4e2dc;
+  --grid: #efeee9;
+  --accent: #2f2f33;
+  --s0: #2b2b30; --s1: #a8553f; --s2: #45725a; --s3: #55709a;
+  --radius: 14px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #121214;
+    --panel: #1a1a1d;
+    --ink: #ececec;
+    --muted: #7d7d84;
+    --line: #2a2a2f;
+    --grid: #202024;
+    --accent: #ececec;
+    --s0: #e4e4e8; --s1: #d98f7a; --s2: #86b596; --s3: #8fabd6;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #121214;
+  --panel: #1a1a1d;
+  --ink: #ececec;
+  --muted: #7d7d84;
+  --line: #2a2a2f;
+  --grid: #202024;
+  --accent: #ececec;
+  --s0: #e4e4e8; --s1: #d98f7a; --s2: #86b596; --s3: #8fabd6;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.app {
+  height: 100dvh;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.top { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Matte plastic surfaces after Block Drop: a soft top light, a shaded underside, no gloss. */
+:root { --plastic: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 45%, rgba(0,0,0,.12)); --card: #fdfdfb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --card: #26262b; } }
+:root[data-theme=dark] { --card: #26262b; }
+.s0 { color: var(--s0); } .s1 { color: var(--s1); } .s2 { color: var(--s2); } .s3 { color: var(--s3); }
+[hidden] { display: none !important; }
+.icon { font-size: 13px; min-height: 36px; padding: 6px 12px; color: var(--muted); }
+.top-btns { display: flex; gap: 8px; }
+.primary { min-height: 44px; padding: 0 18px; font-weight: 600; background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.quiet { min-height: 40px; padding: 0 14px; color: var(--muted); }
+.wide { width: 100%; }
+button:disabled { opacity: .4; cursor: default; transform: none; }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.seat { background: var(--plastic), var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; min-width: 0; }
+.seat.turn { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.seat span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.line { margin: 0; min-height: 18px; font-size: 13px; color: var(--muted); text-align: center; }
+.line b { color: var(--ink); font-weight: 600; }
+
+.stage { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.center { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.big { margin: 0; font-size: 22px; font-weight: 600; }
+.sub { margin: 0; font-size: 14px; color: var(--muted); }
+.row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.table { margin: auto; width: 100%; max-width: 300px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 0; justify-items: center; }
+.table > :last-child { grid-column: 1 / -1; }
+.spot { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); max-width: 130px; }
+.spot > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { width: 52px; height: 74px; border-radius: 9px; border: 1px dashed var(--line); }
+
+.card { position: relative; flex: none; width: 52px; height: 74px; border-radius: 9px; border: 1px solid var(--line); background: var(--plastic), var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.16); padding: 4px 0 0 6px; text-align: left; line-height: 1; font-weight: 600; }
+.card .r { display: block; font-size: 18px; letter-spacing: -0.05em; }
+.card .s { display: block; font-size: 16px; margin-top: 2px; }
+.card .m { position: absolute; right: 5px; bottom: 5px; font-size: 26px; opacity: .9; }
+.card.back { background: var(--plastic), var(--accent); opacity: .85; }
+.card.small { width: 34px; height: 44px; padding: 3px 0 0 4px; border-radius: 7px; }
+.card.small .r { font-size: 14px; } .card.small .s { font-size: 13px; margin-top: 1px; } .card.small .m { display: none; }
+.card.win { box-shadow: 0 0 0 2px var(--accent); }
+
+.meld { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.meld:last-child { border-bottom: 0; }
+.meld-head { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.meld-row { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 4px; }
+.meld .sub { font-size: 13px; }
+.score { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.score th { font-size: 12px; font-weight: 500; color: var(--muted); }
+.score th, .score td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+.score th:first-child, .score td:first-child { text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.actions { min-height: 48px; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.actions > button { flex: 1; min-height: 48px; min-width: 0; font-weight: 600; }
+.actions > button.step { flex: 0 0 48px; font-size: 20px; }
+.actions .suit { font-size: 20px; line-height: 1.05; }
+.actions .suit small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+
+.hand { height: 172px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.fan { display: flex; justify-content: center; height: 78px; }
+.fan .card { margin-right: var(--lap, 0px); transition: transform .12s ease-out; }
+.fan button.card { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
+.fan.tight .card:not(:last-child) .m { display: none; }
+.fan .card:last-child { margin-right: 0; }
+.fan .card:disabled { opacity: 1; }
+.fan .card.no { filter: brightness(.9); }
+.fan .card.no > * { opacity: .38; }
+.fan .card.up { transform: translateY(-10px); box-shadow: 0 0 0 2px var(--accent); }
+.cover { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.cover p { margin: 0; font-size: 15px; font-weight: 600; }
+@media (max-height: 620px) { .hand { height: 150px; } .fan { height: 68px; } .fan .card { height: 66px; } .app { gap: 6px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.scrim { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.32); }
+.scrim[hidden] { display: none; }
+.sheet {
+  width: 100%; max-width: 440px; max-height: 86dvh; overflow-y: auto; padding: 14px 20px max(18px, env(safe-area-inset-bottom));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18);
+}
+@media (min-width: 600px) and (min-height: 600px) { .scrim { align-items: center; } .sheet { border-radius: 20px; max-height: calc(100dvh - 48px); } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sheet-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.set-row { display: flex; flex-direction: column; gap: 6px; }
+.set-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.set-label { margin: 0; font-size: 15px; font-weight: 600; }
+.set-value { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.set-blurb { margin: 0; min-height: 1.3em; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px; border-radius: 12px; border: 1px solid var(--line); background: var(--grid); }
+.seg-opt { min-width: 0; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
+.seg-opt.on { background: var(--plastic), var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 1px var(--line) inset; }
+
+.sheet-body { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+.player { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 8px; }
+.player input { font: inherit; font-size: 16px; min-width: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; user-select: text; -webkit-user-select: text; }
+.player input::placeholder { color: var(--muted); }
+.prose { gap: 10px; font-size: 14px; line-height: 1.45; }
+.prose p, .prose h3 { margin: 0; } .prose h3 { font-size: 15px; }
+.prose .score td:last-child { white-space: nowrap; }
+.prose .score td:first-child { max-width: none; white-space: normal; }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>Pinochle</h1>
+    <div class="top-btns">
+      <button class="icon" id="rules-btn" type="button">Rules</button>
+      <button class="icon" id="new-btn" type="button">New game</button>
+    </div>
+  </header>
+  <section class="stats" id="seats" aria-label="Scores"></section>
+  <p class="line" id="line"></p>
+  <section class="stage" id="stage" aria-live="polite"></section>
+  <section class="actions" id="actions" aria-label="Your move"></section>
+  <section class="hand" id="hand" aria-label="Your cards"></section>
+  <div class="scrim" id="setup" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+      <div class="sheet-head"><h2 id="setup-title">New game</h2><button type="button" class="quiet" id="setup-close">Cancel</button></div>
+      <div class="sheet-body" id="setup-body"></div>
+      <button type="button" class="primary wide" id="start">Deal</button>
+    </div>
+  </div>
+  <div class="scrim" id="rules" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <div class="sheet-head"><h2 id="rules-title">Rules</h2><button type="button" class="primary" id="rules-close">Done</button></div>
+      <div class="sheet-body prose" id="rules-body"></div>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+'use strict';
+// Three-handed pinochle rules. Pure: no DOM, no clock, no Math.random. A state is plain JSON, so it can be saved.
+// Cards are numbers 0-47: suit = floor(c / 12), rank = floor((c % 12) / 2) with 0 the strongest, copy = c % 2.
+
+const RULES = {
+  seats: 3,
+  handSize: 15,
+  kittySize: 3,
+  minBid: 200,
+  bidStep: 10,
+  targets: [500, 1000, 1500],
+  defaultTarget: 1000,
+  mustBeat: 'trump', // 'trump': a trump lead must be beaten if you can. 'always': every lead must be.
+  counter: 10, // each ace, ten and king taken in tricks
+  counterRanks: 3, // the three strongest ranks count
+  lastTrick: 10,
+  meld: {
+    run: [0, 150, 1500], // index = how many you hold
+    royalMarriage: 40,
+    marriage: 20,
+    dix: 10,
+    around: [ // same rank in all four suits; index = how many sets
+      { rank: 0, name: 'Aces around', points: [0, 100, 1000] },
+      { rank: 2, name: 'Kings around', points: [0, 80, 800] },
+      { rank: 3, name: 'Queens around', points: [0, 60, 600] },
+      { rank: 4, name: 'Jacks around', points: [0, 40, 400] },
+    ],
+    pinochle: [0, 40, 300],
+  },
+};
+
+const SUITS = ['♠', '♥', '♣', '♦'];
+const SUIT_NAMES = ['Spades', 'Hearts', 'Clubs', 'Diamonds'];
+const RANKS = ['A', '10', 'K', 'Q', 'J', '9'];
+const RANK_NAMES = ['Ace', 'Ten', 'King', 'Queen', 'Jack', 'Nine'];
+const DECK = Array.from({ length: 48 }, (_, i) => i);
+const [KING, QUEEN, JACK, NINE] = [2, 3, 4, 5];
+const [SPADES, DIAMONDS] = [0, 3];
+
+const suitOf = (c) => Math.floor(c / 12);
+const rankOf = (c) => Math.floor((c % 12) / 2);
+const cardName = (c) => `${RANKS[rankOf(c)]}${SUITS[suitOf(c)]}`;
+const points = (c) => (rankOf(c) < RULES.counterRanks ? RULES.counter : 0);
+const sumPoints = (cards) => cards.reduce((n, c) => n + points(c), 0);
+
+// ---------- Random (seeded, so a hand can be replayed in a test) ----------
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(cards, rand) {
+  const a = [...cards];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- Meld ----------
+
+// Every meld in a hand. A card may count in melds of different kinds; a run's king and queen are not also a marriage.
+function meldOf(hand, trump) {
+  const at = Array.from({ length: 4 }, () => Array.from({ length: 6 }, () => []));
+  for (const c of hand) at[suitOf(c)][rankOf(c)].push(c);
+  const M = RULES.meld;
+  const items = [];
+  const add = (name, pts, cards) => items.push({ name, points: pts, cards });
+
+  const runs = Math.min(...[0, 1, 2, 3, 4].map((r) => at[trump][r].length));
+  if (runs) add(runs > 1 ? 'Double run' : 'Run', M.run[runs], [0, 1, 2, 3, 4].flatMap((r) => at[trump][r].slice(0, runs)));
+  for (let s = 0; s < 4; s++) {
+    const pairs = Math.min(at[s][KING].length, at[s][QUEEN].length);
+    for (let i = s === trump ? runs : 0; i < pairs; i++) {
+      add(s === trump ? 'Royal marriage' : `Marriage ${SUITS[s]}`, s === trump ? M.royalMarriage : M.marriage, [at[s][KING][i], at[s][QUEEN][i]]);
+    }
+  }
+  for (const a of M.around) {
+    const n = Math.min(...at.map((suit) => suit[a.rank].length));
+    if (n) add(n > 1 ? `Double ${a.name.toLowerCase()}` : a.name, a.points[n], at.flatMap((suit) => suit[a.rank].slice(0, n)));
+  }
+  const p = Math.min(at[SPADES][QUEEN].length, at[DIAMONDS][JACK].length);
+  if (p) add(p > 1 ? 'Double pinochle' : 'Pinochle', M.pinochle[p], [...at[SPADES][QUEEN].slice(0, p), ...at[DIAMONDS][JACK].slice(0, p)]);
+  for (const c of at[trump][NINE]) add('Dix', M.dix, [c]);
+  return { items, total: items.reduce((n, m) => n + m.points, 0) };
+}
+
+// ---------- Tricks ----------
+
+function beats(a, b, trump) {
+  if (suitOf(a) === suitOf(b)) return rankOf(a) < rankOf(b); // the first of two identical cards wins
+  return suitOf(a) === trump;
+}
+
+function winning(trick, trump) {
+  let w = trick[0];
+  for (const p of trick) if (beats(p.card, w.card, trump)) w = p;
+  return w;
+}
+
+function legalCards(hand, trick, trump, mustBeat = RULES.mustBeat) {
+  if (!trick.length) return hand;
+  const led = suitOf(trick[0].card);
+  const top = winning(trick, trump).card;
+  const follow = hand.filter((c) => suitOf(c) === led);
+  const best = (cards, forced) => {
+    const over = forced ? cards.filter((c) => beats(c, top, trump)) : [];
+    return over.length ? over : cards;
+  };
+  if (follow.length) return best(follow, mustBeat === 'always' || led === trump);
+  const trumps = hand.filter((c) => suitOf(c) === trump);
+  if (trumps.length) return best(trumps, mustBeat === 'always');
+  return hand;
+}
+
+// ---------- Scoring a hand ----------
+
+// Meld only counts if you take a trick. The bidder scores everything on making the bid and loses the bid otherwise.
+function scoreHand({ bid, bidder, melds, trickPoints, tricksWon, buriedPoints }) {
+  return trickPoints.map((taken, s) => {
+    const meld = tricksWon[s] ? melds[s] : 0;
+    const tricks = taken + (s === bidder ? buriedPoints : 0);
+    const total = meld + tricks;
+    const set = s === bidder && total < bid;
+    return { meld, tricks, total, set, delta: set ? -bid : total };
+  });
+}
+
+// ---------- The game ----------
+
+const next = (seat) => (seat + 1) % RULES.seats;
+const zeros = () => Array(RULES.seats).fill(0);
+
+function newGame({ players, target = RULES.defaultTarget, mustBeat = RULES.mustBeat, seed, dealer = 2 }) {
+  if (!Array.isArray(players) || players.length !== RULES.seats) throw new Error('pinochle needs three players');
+  if (players.every((p) => p.ai)) throw new Error('at least one player must be a person');
+  const state = {
+    players: players.map((p) => ({ name: p.name, ai: Boolean(p.ai) })), target, mustBeat, seed: seed >>> 0,
+    handNo: 0, dealer, scores: zeros(), winner: null,
+  };
+  return deal(state);
+}
+
+function deal(s) {
+  const deck = shuffle(DECK, rng((s.seed + Math.imul(s.handNo + 1, 0x9e3779b1)) >>> 0));
+  const n = RULES.handSize;
+  return Object.assign(s, {
+    phase: 'bid', turn: next(s.dealer),
+    hands: [0, 1, 2].map((i) => deck.slice(i * n, (i + 1) * n)), kitty: deck.slice(3 * n), buried: [],
+    bid: 0, bidder: null, passed: [false, false, false], bids: [null, null, null], forced: false,
+    trump: null, melds: null, plays: [], trick: [], trickPoints: zeros(), tricksWon: zeros(), result: null,
+  });
+}
+
+const nextBid = (s) => (s.bid ? s.bid + RULES.bidStep : RULES.minBid);
+const currentLegal = (s) => legalCards(s.hands[s.turn], s.trick, s.trump, s.mustBeat);
+
+function winAuction(s, seat, amount, forced) {
+  Object.assign(s, { bidder: seat, bid: amount, forced, phase: 'trump', turn: seat });
+  s.bids[seat] = amount;
+  s.hands[seat] = [...s.hands[seat], ...s.kitty];
+}
+
+const ACTIONS = {
+  bid(s, { amount }) {
+    if (!Number.isInteger(amount) || amount < nextBid(s) || amount % RULES.bidStep) throw new Error(`bid must be at least ${nextBid(s)}, in steps of ${RULES.bidStep}`);
+    s.bid = amount;
+    s.bidder = s.turn;
+    s.bids[s.turn] = amount;
+    advanceAuction(s);
+  },
+  pass(s) {
+    s.passed[s.turn] = true;
+    advanceAuction(s);
+  },
+  trump(s, { suit }) {
+    if (![0, 1, 2, 3].includes(suit)) throw new Error('no such suit');
+    s.trump = suit;
+    s.phase = 'bury';
+  },
+  bury(s, { cards }) {
+    const hand = s.hands[s.turn];
+    if (!Array.isArray(cards) || cards.length !== RULES.kittySize || new Set(cards).size !== cards.length || !cards.every((c) => hand.includes(c))) throw new Error(`bury exactly ${RULES.kittySize} of your cards`);
+    s.buried = [...cards];
+    s.hands[s.turn] = hand.filter((c) => !cards.includes(c));
+    s.melds = s.hands.map((h) => meldOf(h, s.trump));
+    s.phase = 'meld';
+  },
+  startPlay(s) {
+    s.phase = 'play';
+    s.turn = s.bidder;
+  },
+  play(s, { card }) {
+    if (!currentLegal(s).includes(card)) throw new Error('that card is not allowed on this trick');
+    s.hands[s.turn] = s.hands[s.turn].filter((c) => c !== card);
+    s.trick.push({ seat: s.turn, card });
+    s.plays.push({ seat: s.turn, card });
+    if (s.trick.length === RULES.seats) s.phase = 'trick';
+    else s.turn = next(s.turn);
+  },
+  collect(s) {
+    const { seat } = winning(s.trick, s.trump);
+    const last = s.hands.every((h) => !h.length);
+    s.trickPoints[seat] += sumPoints(s.trick.map((p) => p.card)) + (last ? RULES.lastTrick : 0);
+    s.tricksWon[seat] += 1;
+    s.trick = [];
+    s.turn = seat;
+    if (last) finishHand(s);
+    else s.phase = 'play';
+  },
+  nextHand(s) {
+    s.dealer = next(s.dealer);
+    s.handNo += 1;
+    deal(s);
+  },
+};
+const PHASE = { bid: 'bid', pass: 'bid', trump: 'trump', bury: 'bury', startPlay: 'meld', play: 'play', collect: 'trick', nextHand: 'handEnd' };
+
+function advanceAuction(s) {
+  const live = [0, 1, 2].filter((i) => !s.passed[i]);
+  if (live.length === 1 && s.bidder !== null) return winAuction(s, s.bidder, s.bid, false);
+  if (live.length === 1) return winAuction(s, live[0], RULES.minBid, true); // nobody bid: the dealer is stuck with it
+  do s.turn = next(s.turn); while (s.passed[s.turn]);
+}
+
+function finishHand(s) {
+  s.result = scoreHand({
+    bid: s.bid, bidder: s.bidder, melds: s.melds.map((m) => m.total), trickPoints: s.trickPoints, tricksWon: s.tricksWon, buriedPoints: sumPoints(s.buried),
+  });
+  s.scores = s.scores.map((n, i) => n + s.result[i].delta);
+  s.winner = findWinner(s);
+  s.phase = s.winner === null ? 'handEnd' : 'gameEnd';
+}
+
+// The bidder goes out first; otherwise the highest score at or over the target. A tie at the top plays another hand.
+function findWinner({ scores, target, bidder }) {
+  if (scores[bidder] >= target) return bidder;
+  const top = Math.max(...scores);
+  if (top < target) return null;
+  const at = scores.flatMap((n, i) => (n === top ? [i] : []));
+  return at.length === 1 ? at[0] : null;
+}
+
+// Returns a new state; the old one is untouched. Throws on anything the rules don't allow.
+function act(state, action) {
+  if (!Object.hasOwn(PHASE, action.type)) throw new Error(`unknown action ${action.type}`);
+  if (state.phase !== PHASE[action.type]) throw new Error(`cannot ${action.type} during ${state.phase}`);
+  const s = structuredClone(state);
+  ACTIONS[action.type](s, action);
+  return s;
+}
+
+// What one player is allowed to know. The computer players decide from this and nothing else.
+function viewFor(s, seat) {
+  const shown = s.phase !== 'bid';
+  return {
+    seat, phase: s.phase, turn: s.turn, dealer: s.dealer, handNo: s.handNo, target: s.target, mustBeat: s.mustBeat, scores: [...s.scores],
+    hand: [...s.hands[seat]], kitty: shown ? [...s.kitty] : null, buried: seat === s.bidder ? [...s.buried] : null,
+    bid: s.bid, bidder: s.bidder, passed: [...s.passed], minNext: nextBid(s), trump: s.trump,
+    melds: s.melds ? structuredClone(s.melds) : null, plays: structuredClone(s.plays), trick: structuredClone(s.trick),
+    trickPoints: [...s.trickPoints], tricksWon: [...s.tricksWon],
+  };
+}
+
+// The computer players. decide(view) sees only what viewFor() allows: its own hand and what is on the table.
+// Bidding averages over possible kitties; card play deals the unseen cards many ways and plays each one out.
+
+const AI = {
+  kittySamples: 40, // possible kitties looked at before bidding
+  playSamples: 36, // ways of dealing the unseen cards tried per card played
+  bidMargin: -15, // points added (negative) or held back from the estimate; -15 makes about 4 bids in 5 in self-play
+  rivalWeight: 0.5, // how much the other two players' gains count against a card
+  dealTries: 25, // attempts to respect every known void before giving up on them
+  // Points a bidder can expect from tricks and the kitty, by what the final 15 cards hold (fitted by self-play).
+  tricks: { base: -40, trump: 14, trumpAce: 16, trumpTen: 11, ace: 16, ten: 2, void: 10 },
+};
+
+function features(hand, trump) {
+  const f = { base: 1, trump: 0, trumpAce: 0, trumpTen: 0, ace: 0, ten: 0, void: 0 };
+  const len = [0, 0, 0, 0];
+  for (const c of hand) {
+    const t = suitOf(c) === trump;
+    len[suitOf(c)]++;
+    if (t) f.trump++;
+    if (rankOf(c) === 0) f[t ? 'trumpAce' : 'ace']++;
+    if (rankOf(c) === 1) f[t ? 'trumpTen' : 'ten']++;
+  }
+  f.void = len.filter((n, s) => !n && s !== trump).length;
+  return f;
+}
+
+function trickEstimate(hand, trump) {
+  const f = features(hand, trump);
+  return Object.entries(AI.tricks).reduce((n, [k, w]) => n + w * f[k], 0);
+}
+
+const worth = (hand, trump) => meldOf(hand, trump).total + trickEstimate(hand, trump);
+
+// Best three cards to put away, given 18 cards and a trump suit. Cards doing nothing in a meld go first.
+function chooseBury(hand, trump) {
+  const melded = new Set(meldOf(hand, trump).items.flatMap((m) => m.cards));
+  const spare = hand.filter((c) => !melded.has(c) && suitOf(c) !== trump);
+  const pool = spare.length >= RULES.kittySize ? spare : hand;
+  let best = null;
+  for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) for (let k = j + 1; k < pool.length; k++) {
+    const cards = [pool[i], pool[j], pool[k]];
+    const value = worth(hand.filter((c) => !cards.includes(c)), trump) + sumPoints(cards);
+    if (!best || value > best.value) best = { cards, value };
+  }
+  return best;
+}
+
+function chooseTrump(hand) {
+  return [0, 1, 2, 3].map((suit) => ({ suit, value: chooseBury(hand, suit).value })).reduce((a, b) => (b.value > a.value ? b : a));
+}
+
+function handValue(hand, rand) {
+  const unseen = DECK.filter((c) => !hand.includes(c));
+  let sum = 0;
+  for (let i = 0; i < AI.kittySamples; i++) {
+    const full = [...hand, ...shuffle(unseen, rand).slice(0, RULES.kittySize)];
+    sum += Math.max(...[0, 1, 2, 3].map((t) => worth(full, t)));
+  }
+  return sum / AI.kittySamples;
+}
+
+// ---------- Card play ----------
+
+// A quick, sensible card for playing a deal out: take points cheaply, throw away nothing worth having.
+function quickCard(hand, trick, trump, mustBeat) {
+  const legal = legalCards(hand, trick, trump, mustBeat);
+  if (legal.length === 1) return legal[0];
+  const low = (cards) => cards.reduce((a, b) => (keep(b, trump) < keep(a, trump) ? b : a));
+  if (!trick.length) return legal.find((c) => rankOf(c) === 0) ?? low(legal);
+  const top = winning(trick, trump).card;
+  const over = legal.filter((c) => beats(c, top, trump));
+  const under = legal.filter((c) => !over.includes(c));
+  if (over.length && trick.length === RULES.seats - 1) {
+    const counters = over.filter((c) => points(c));
+    return counters.length ? counters.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a)) : low(over);
+  }
+  if (over.length) return over.find((c) => rankOf(c) === 0) ?? (under.length ? low(under) : low(over));
+  return low(under);
+}
+const keep = (c, trump) => points(c) + (5 - rankOf(c)) + (suitOf(c) === trump ? 8 : 0);
+
+// Suits each player has shown they don't hold.
+function knownVoids(plays, trump) {
+  const out = [0, 1, 2].map(() => new Set());
+  for (let i = 0; i < plays.length; i++) {
+    const led = suitOf(plays[i - (i % RULES.seats)].card);
+    const { seat, card } = plays[i];
+    if (suitOf(card) === led) continue;
+    out[seat].add(led);
+    if (suitOf(card) !== trump) out[seat].add(trump);
+  }
+  return out;
+}
+
+// One way the unseen cards could lie. Slot 3 is the buried pile, for players who didn't bury it.
+function dealUnseen(view, rand) {
+  const { seat, bidder, trump, plays, melds, kitty } = view;
+  const played = new Set(plays.map((p) => p.card));
+  const mine = new Set([...view.hand, ...(view.buried ?? [])]);
+  const left = [0, 1, 2].map((s) => (s === seat ? 0 : RULES.handSize - plays.filter((p) => p.seat === s).length));
+  left.push(view.buried ? 0 : RULES.kittySize);
+  const fixed = new Map();
+  melds.forEach((m, s) => { if (s !== seat) for (const it of m.items) for (const c of it.cards) if (!played.has(c)) fixed.set(c, s); });
+  const voids = knownVoids(plays, trump);
+  const unseen = DECK.filter((c) => !played.has(c) && !mine.has(c));
+  const can = (c, slot, strict) => {
+    if (slot === 3) return true;
+    if (kitty.includes(c) && slot !== bidder) return false;
+    return !strict || !voids[slot].has(suitOf(c));
+  };
+  for (let t = 0; t <= AI.dealTries; t++) {
+    const strict = t < AI.dealTries;
+    const hands = [[], [], [], []];
+    const room = [...left];
+    for (const [c, s] of fixed) { hands[s].push(c); room[s]--; }
+    const slots = (c) => [0, 1, 2, 3].filter((s) => room[s] > 0 && can(c, s, strict));
+    const free = shuffle(unseen.filter((c) => !fixed.has(c)), rand).map((c) => ({ c, n: slots(c).length })).sort((a, b) => a.n - b.n);
+    let ok = true;
+    for (const { c } of free) {
+      let open = slots(c);
+      if (!open.length) {
+        if (strict) { ok = false; break; }
+        open = [0, 1, 2, 3].filter((s) => room[s] > 0);
+      }
+      let r = rand() * open.reduce((n, s) => n + room[s], 0);
+      const s = open.find((x) => (r -= room[x]) < 0) ?? open.at(-1);
+      hands[s].push(c);
+      room[s]--;
+    }
+    if (ok) return { hands: hands.slice(0, 3).map((h, s) => (s === seat ? [...view.hand] : h)), buried: view.buried ?? hands[3] };
+  }
+  throw new Error('unseen cards do not add up');
+}
+
+function playOut({ hands, trick, turn, trump, mustBeat, trickPoints, tricksWon }, first) {
+  const h = hands.map((x) => [...x]);
+  const pts = [...trickPoints];
+  const won = [...tricksWon];
+  let t = [...trick];
+  let card = first;
+  while (true) {
+    card ??= quickCard(h[turn], t, trump, mustBeat);
+    h[turn].splice(h[turn].indexOf(card), 1);
+    t.push({ seat: turn, card });
+    card = undefined;
+    if (t.length < RULES.seats) { turn = (turn + 1) % RULES.seats; continue; }
+    const w = winning(t, trump).seat;
+    pts[w] += sumPoints(t.map((p) => p.card));
+    won[w]++;
+    t = [];
+    turn = w;
+    if (!h[w].length) { pts[w] += RULES.lastTrick; return { trickPoints: pts, tricksWon: won }; }
+  }
+}
+
+function chooseCard(view, rand) {
+  const legal = legalCards(view.hand, view.trick, view.trump, view.mustBeat);
+  const options = legal.filter((c) => !(c % 2 && legal.includes(c - 1))); // identical twins: try one
+  if (options.length === 1) return options[0];
+  const totals = options.map(() => 0);
+  const melds = view.melds.map((m) => m.total);
+  for (let i = 0; i < AI.playSamples; i++) {
+    const { hands, buried } = dealUnseen(view, rand);
+    options.forEach((card, k) => {
+      const end = playOut({ ...view, hands }, card);
+      const r = scoreHand({ bid: view.bid, bidder: view.bidder, melds, ...end, buriedPoints: sumPoints(buried) });
+      r.forEach((x, s) => { totals[k] += s === view.seat ? x.delta : -AI.rivalWeight * x.delta; });
+    });
+  }
+  return options[totals.indexOf(Math.max(...totals))];
+}
+
+function decide(view) {
+  const rand = rng(Math.imul(view.handNo + 1, 7919) + view.plays.length * 31 + view.seat + view.hand.reduce((n, c) => n * 3 + c, 0));
+  if (view.phase === 'bid') {
+    return handValue(view.hand, rand) - AI.bidMargin >= view.minNext ? { type: 'bid', amount: view.minNext } : { type: 'pass' };
+  }
+  if (view.phase === 'trump') return { type: 'trump', suit: chooseTrump(view.hand).suit };
+  if (view.phase === 'bury') return { type: 'bury', cards: chooseBury(view.hand, view.trump).cards };
+  if (view.phase === 'play') return { type: 'play', card: chooseCard(view, rand) };
+  throw new Error(`nothing to decide during ${view.phase}`);
+}
+
+// The new-game sheet's choices, remembered between games, and the saved game. Pure (no DOM).
+
+const SETUP = {
+  key: 'pinochle.setup.v1',
+  saveKey: 'pinochle.game.v1',
+  nameMax: 12,
+  personNames: ['Player 1', 'Player 2', 'Player 3'],
+  computerNames: ['Ada', 'Bea', 'Cal'],
+  mustBeat: [
+    { id: 'trump', label: 'Trump leads', note: 'Beat the best card if you can only when trump is led. The usual three-handed rule.' },
+    { id: 'always', label: 'Every lead', note: 'Beat the best card whenever you can, whatever is led.' },
+  ],
+};
+
+function defaultSetup() {
+  return { players: [{ name: '', ai: false }, { name: '', ai: true }, { name: '', ai: true }], target: RULES.defaultTarget, mustBeat: RULES.mustBeat };
+}
+
+const seatName = (p, i) => p.name.trim() || (p.ai ? SETUP.computerNames : SETUP.personNames)[i];
+
+// The three names for a game; a repeat gets its seat number, so "Pass to Ann" is never ambiguous.
+function gameNames(players) {
+  const names = players.map(seatName);
+  return names.map((n, i) => (names.indexOf(n) === i ? n : `${n} (${i + 1})`));
+}
+
+function read(raw) {
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+// Anything missing or unreadable falls back to the default; at least one seat is always a person.
+function parseSetup(raw) {
+  const out = defaultSetup();
+  const v = read(raw);
+  if (!v || typeof v !== 'object') return out;
+  if (Array.isArray(v.players) && v.players.length === RULES.seats) {
+    out.players = v.players.map((p) => ({ name: typeof p?.name === 'string' ? p.name.slice(0, SETUP.nameMax) : '', ai: p?.ai === true }));
+    if (out.players.every((p) => p.ai)) out.players[0].ai = false;
+  }
+  if (RULES.targets.includes(v.target)) out.target = v.target;
+  if (SETUP.mustBeat.some((o) => o.id === v.mustBeat)) out.mustBeat = v.mustBeat;
+  return out;
+}
+
+const PHASES = ['bid', 'trump', 'bury', 'meld', 'play', 'trick', 'handEnd', 'gameEnd'];
+
+// A saved game, or null if it isn't one: every one of the 48 cards must be accounted for exactly once.
+function parseGame(raw) {
+  const s = read(raw);
+  try {
+    if (!PHASES.includes(s.phase) || s.players.length !== RULES.seats || s.scores.length !== RULES.seats) return null;
+    if (![0, 1, 2].includes(s.turn) || s.players.every((p) => p.ai)) return null;
+    const cards = [...s.hands.flat(), ...s.plays.map((p) => p.card), ...(s.phase === 'bid' ? s.kitty : s.buried)];
+    const whole = cards.length === 48 && new Set(cards).size === 48 && cards.every((c) => Number.isInteger(c) && c >= 0 && c < 48);
+    return whole ? s : null;
+  } catch { return null; }
+}
+
+// The page: draws the state, takes taps, runs the computer players and hides hands when the device changes hands.
+// Rules live in engine.mjs, the computer players in ai.mjs, saved choices in settings.mjs.
+
+
+
+const UI = {
+  aiDelayMs: 650, // a computer player's pause before it acts
+  trickMs: 1300, // how long a finished trick stays on the table
+  settleMs: 400, // a new screen ignores taps this long, so a double tap can't skip it
+  cardWidth: 52, // px; matches .card in style.css
+  suitOrder: [0, 1, 2, 3], // black and red alternate
+};
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked: the game lasts this visit */ } },
+};
+
+// Names are typed by players, so everything goes in as text, never as HTML.
+function el(tag, props = {}, ...kids) {
+  const { cls, on, ...rest } = props;
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (on) n.addEventListener('click', on);
+  for (const [k, v] of Object.entries(rest)) { if (k in n) n[k] = v; else n.setAttribute(k, v); }
+  n.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  return n;
+}
+const button = (label, on, cls = '', props = {}) => el('button', { type: 'button', cls, on, ...props }, label);
+
+let setup = parseSetup(store.get(SETUP.key));
+let game = parseGame(store.get(SETUP.saveKey));
+let shown = null; // the person whose cards are face up
+let picked = []; // cards lifted out of the hand
+let bidAmount = 0;
+let timer = 0;
+let phaseAt = 0; // when the current screen appeared
+
+const people = () => game.players.flatMap((p, i) => (p.ai ? [] : [i]));
+const alone = () => people().length === 1;
+const isPublic = () => ['meld', 'handEnd', 'gameEnd'].includes(game.phase);
+const nameOf = (i) => game.players[i].name;
+
+function commit(action) {
+  const before = game.phase;
+  game = act(game, action);
+  if (game.phase !== before) phaseAt = performance.now();
+  picked = [];
+  bidAmount = nextBid(game);
+  store.set(SETUP.saveKey, JSON.stringify(game));
+  render();
+}
+
+const settled = (action) => () => { if (performance.now() - phaseAt >= UI.settleMs) commit(action); };
+
+// ---------- Drawing ----------
+
+function face(card, { small = false, cls = '', tag = 'div', ...rest } = {}) {
+  const suit = SUITS[suitOf(card)];
+  const label = `${RANK_NAMES[rankOf(card)]} of ${SUIT_NAMES[suitOf(card)]}`;
+  return el(tag, { cls: `card s${suitOf(card)} ${small ? 'small' : ''} ${cls}`, 'aria-label': label, ...(tag === 'div' ? { role: 'img' } : { type: 'button' }), ...rest },
+    el('span', { cls: 'r' }, cardName(card).slice(0, -1)), el('span', { cls: 's' }, suit), el('span', { cls: 'm' }, suit));
+}
+
+const sorted = (cards) => [...cards].sort((a, b) => UI.suitOrder.indexOf(suitOf(a)) - UI.suitOrder.indexOf(suitOf(b)) || a - b);
+
+function drawSeats() {
+  $('seats').replaceChildren(...game.players.map((p, i) => {
+    const acting = !isPublic() && game.phase !== 'trick' && i === game.turn;
+    let note = i === game.dealer ? 'Dealer' : '\u00a0';
+    if (game.phase === 'bid') note = game.passed[i] ? 'Passed' : game.bids[i] ? `Bid ${game.bids[i]}` : note;
+    else if (game.phase === 'play' || game.phase === 'trick') note = `${game.tricksWon[i]} trick${game.tricksWon[i] === 1 ? '' : 's'}`;
+    else if (i === game.bidder) note = `Bid ${game.bid}`;
+    return el('div', { cls: `seat ${acting ? 'turn' : ''}` }, el('span', {}, p.name), el('b', {}, String(game.scores[i])), el('span', {}, note));
+  }));
+}
+
+function drawLine() {
+  const line = $('line');
+  if (game.phase === 'bid') line.replaceChildren(`Hand ${game.handNo + 1} · first to ${game.target}`);
+  else line.replaceChildren(el('b', {}, nameOf(game.bidder)), ` bid ${game.bid}`, ...(game.trump === null ? [] : [' · trump ', el('b', { cls: `s${game.trump}` }, `${SUITS[game.trump]} ${SUIT_NAMES[game.trump]}`)]));
+}
+
+const center = (title, sub, ...kids) => el('div', { cls: 'center' }, el('p', { cls: 'big' }, title), sub && el('p', { cls: 'sub' }, sub), ...kids);
+
+function drawStage() {
+  const stage = $('stage');
+  const who = nameOf(game.turn);
+  if (game.phase === 'bid') {
+    const backs = el('div', { cls: 'row' }, ...game.kitty.map(() => el('div', { cls: 'card back', role: 'img', 'aria-label': 'Kitty card' })));
+    stage.replaceChildren(center(game.bid ? `${nameOf(game.bidder)} bids ${game.bid}` : 'Who wants the kitty?', `${who} to bid`, backs));
+  } else if (game.phase === 'trump' || game.phase === 'bury') {
+    const doing = game.phase === 'trump' ? 'names trump' : `buries ${RULES.kittySize} cards`;
+    stage.replaceChildren(center(`${who} ${doing}`, game.forced ? `Everyone passed, so the dealer plays for ${game.bid}.` : 'The kitty', el('div', { cls: 'row' }, ...game.kitty.map((c) => face(c)))));
+  } else if (game.phase === 'meld') {
+    stage.replaceChildren(...game.melds.map((m, i) => el('div', { cls: 'meld' },
+      el('div', { cls: 'meld-head' }, el('span', {}, nameOf(i)), el('span', {}, String(m.total))),
+      el('div', { cls: 'meld-row' }, ...sorted([...new Set(m.items.flatMap((x) => x.cards))]).map((c) => face(c, { small: true }))),
+      el('p', { cls: 'sub' }, m.items.length ? m.items.map((x) => `${x.name} ${x.points}`).join(' · ') : 'No meld'))));
+  } else if (game.phase === 'play' || game.phase === 'trick') {
+    // The player at the bottom holds the device; play passes to the left.
+    const me = shown ?? (game.players[game.turn].ai ? people()[0] : game.turn);
+    const best = game.trick.length ? winning(game.trick, game.trump).seat : -1;
+    stage.replaceChildren(el('div', { cls: 'table' }, ...[1, 2, 0].map((d) => {
+      const seat = (me + d) % RULES.seats;
+      const p = game.trick.find((x) => x.seat === seat);
+      return el('div', { cls: 'spot' }, el('span', {}, nameOf(seat)), p ? face(p.card, { cls: seat === best ? 'win' : '' }) : el('div', { cls: 'empty' }));
+    })));
+  } else drawResult(stage);
+  stage.scrollTop = 0;
+}
+
+function drawResult(stage) {
+  const bidder = game.result[game.bidder];
+  const title = game.phase === 'gameEnd' ? `${nameOf(game.winner)} wins the game` : `${nameOf(game.bidder)} ${bidder.set ? 'is set' : 'makes it'}`;
+  const row = (tag, cells) => el('tr', {}, ...cells.map((c) => el(tag, {}, c)));
+  const table = el('table', { cls: 'score' }, row('th', ['', 'Meld', 'Tricks', 'Hand', 'Score']),
+    ...game.result.map((r, i) => row('td', [nameOf(i), String(r.meld), String(r.tricks), `${r.delta < 0 ? '−' : '+'}${Math.abs(r.delta)}`, String(game.scores[i])])));
+  stage.replaceChildren(el('div', { cls: 'center', style: 'width:100%' }, el('p', { cls: 'big' }, title), el('p', { cls: 'sub' }, `Bid ${game.bid}, made ${bidder.total}`), table));
+}
+
+function drawHand(covered) {
+  const box = $('hand');
+  box.hidden = isPublic(); // no hands on show: give the table the room
+  if (isPublic()) return box.replaceChildren();
+  if (covered) {
+    const name = nameOf(game.turn);
+    return box.replaceChildren(el('div', { cls: 'cover' }, el('p', {}, `Pass to ${name}`),
+      button(`I'm ${name}, show my cards`, () => { shown = game.turn; picked = []; render(); }, 'primary', { id: 'reveal' })));
+  }
+  if (shown === null) return box.replaceChildren();
+  const mine = game.turn === shown;
+  const cards = sorted(game.hands[shown]);
+  const legal = mine && game.phase === 'play' ? currentLegal(game) : cards;
+  const limit = game.phase === 'bury' ? RULES.kittySize : 1;
+  const canPick = mine && (game.phase === 'play' || game.phase === 'bury');
+  const tap = (c) => {
+    if (picked.includes(c)) picked = picked.filter((x) => x !== c);
+    else if (limit === 1) picked = [c];
+    else if (picked.length < limit) picked = [...picked, c];
+    render();
+  };
+  const perRow = cards.length > 8 ? Math.ceil(cards.length / 2) : cards.length;
+  const room = box.clientWidth;
+  const lap = perRow > 1 ? Math.min(4, (room - UI.cardWidth) / (perRow - 1) - UI.cardWidth) : 0;
+  const fan = (row) => el('div', { cls: `fan ${lap < 0 ? 'tight' : ''}`, style: `--lap:${lap}px` }, ...row.map((c) => face(c, {
+    tag: 'button', cls: `${picked.includes(c) ? 'up' : ''} ${legal.includes(c) ? '' : 'no'}`, disabled: !canPick || !legal.includes(c), 'aria-pressed': String(picked.includes(c)), on: () => tap(c),
+  })));
+  box.replaceChildren(...[cards.slice(0, perRow), cards.slice(perRow)].filter((r) => r.length).map(fan));
+}
+
+function drawActions(covered) {
+  const box = $('actions');
+  const note = (text) => box.replaceChildren(el('p', { cls: 'sub' }, text));
+  if (game.phase === 'meld') return box.replaceChildren(button(`${nameOf(game.bidder)} leads: start play`, settled({ type: 'startPlay' }), 'primary'));
+  if (game.phase === 'handEnd') return box.replaceChildren(button('Next hand', settled({ type: 'nextHand' }), 'primary'));
+  if (game.phase === 'gameEnd') return box.replaceChildren(button('New game', openSetup, 'primary'));
+  if (game.phase === 'trick') return note(`${nameOf(winning(game.trick, game.trump).seat)} takes the trick`);
+  if (covered) return note(`${nameOf(game.turn)}'s turn`);
+  if (game.players[game.turn].ai) return note(`${nameOf(game.turn)} is thinking…`);
+
+  if (game.phase === 'bid') {
+    const min = nextBid(game);
+    bidAmount = Math.max(bidAmount, min);
+    const step = (d) => () => { bidAmount = Math.max(min, bidAmount + d); render(); };
+    box.replaceChildren(button('Pass', () => commit({ type: 'pass' })),
+      button('−', step(-RULES.bidStep), 'step', { disabled: bidAmount <= min, 'aria-label': 'Lower bid' }),
+      button('+', step(RULES.bidStep), 'step', { 'aria-label': 'Raise bid' }),
+      button(`Bid ${bidAmount}`, () => commit({ type: 'bid', amount: bidAmount }), 'primary'));
+  } else if (game.phase === 'trump') {
+    box.replaceChildren(...SUITS.map((s, i) => el('button', { type: 'button', cls: `suit s${i}`, 'aria-label': `${SUIT_NAMES[i]} trump`, on: () => commit({ type: 'trump', suit: i }) },
+      s, el('small', {}, `meld ${meldOf(game.hands[game.turn], i).total}`))));
+  } else if (game.phase === 'bury') {
+    const left = RULES.kittySize - picked.length;
+    const after = meldOf(game.hands[game.turn].filter((c) => !picked.includes(c)), game.trump).total;
+    box.replaceChildren(button(left ? `Pick ${left} to bury (meld ${after})` : `Bury these (meld ${after})`, () => commit({ type: 'bury', cards: picked }), 'primary', { disabled: left > 0 }));
+  } else {
+    box.replaceChildren(button(picked.length ? `Play ${cardName(picked[0])}` : 'Pick a card', () => commit({ type: 'play', card: picked[0] }), 'primary', { disabled: !picked.length }));
+  }
+}
+
+function render() {
+  clearTimeout(timer);
+  if (!game) return;
+  const actor = game.players[game.turn];
+  if (alone()) [shown] = people();
+  else if (isPublic()) shown = null;
+  const waiting = !isPublic() && game.phase !== 'trick';
+  const covered = waiting && !actor.ai && shown !== game.turn;
+  if (covered) shown = null;
+  drawSeats();
+  drawLine();
+  drawStage();
+  drawActions(covered);
+  drawHand(covered);
+  if (!$('setup').hidden || !$('rules').hidden) return; // the game holds still behind a sheet
+  if (game.phase === 'trick') timer = setTimeout(() => commit({ type: 'collect' }), UI.trickMs);
+  else if (waiting && actor.ai) timer = setTimeout(() => commit(decide(viewFor(game, game.turn))), UI.aiDelayMs);
+}
+
+// ---------- Sheets ----------
+
+function segment(options, value, pick, label) {
+  return el('div', { cls: 'seg', role: 'group', 'aria-label': label }, ...options.map((o) => button(o.label, () => pick(o.id), `seg-opt ${o.id === value ? 'on' : ''}`, { disabled: Boolean(o.off), 'aria-pressed': String(o.id === value) })));
+}
+
+function drawSetup() {
+  const persons = setup.players.filter((p) => !p.ai).length;
+  const players = setup.players.map((p, i) => {
+    const input = el('input', { value: p.name, placeholder: seatName({ ...p, name: '' }, i), maxLength: SETUP.nameMax, 'aria-label': `Seat ${i + 1} name`, autocomplete: 'off' });
+    input.addEventListener('input', () => { p.name = input.value; });
+    const kinds = [{ id: false, label: 'Person' }, { id: true, label: 'Computer', off: !p.ai && persons === 1 }];
+    return el('div', { cls: 'player' }, input, segment(kinds, p.ai, (ai) => { p.ai = ai; drawSetup(); }, `Seat ${i + 1}`));
+  });
+  const beat = SETUP.mustBeat.find((o) => o.id === setup.mustBeat);
+  const block = (title, ...kids) => el('div', { cls: 'set-row' }, el('h3', { cls: 'set-label' }, title), ...kids);
+  $('setup-body').replaceChildren(
+    block('Players', ...players, el('p', { cls: 'set-blurb' }, persons > 1 ? 'Pass and play: hands stay hidden until each person taps to show theirs.' : 'You against the computer.')),
+    block('Play to', segment(RULES.targets.map((t) => ({ id: t, label: String(t) })), setup.target, (t) => { setup.target = t; drawSetup(); }, 'Play to')),
+    block('Must beat', segment(SETUP.mustBeat, setup.mustBeat, (m) => { setup.mustBeat = m; drawSetup(); }, 'Must beat'), el('p', { cls: 'set-blurb' }, beat.note)),
+  );
+}
+
+function openSetup() {
+  clearTimeout(timer);
+  $('setup-close').hidden = !game;
+  $('setup').hidden = false;
+  drawSetup();
+}
+
+function closeSheets() {
+  $('setup').hidden = true;
+  $('rules').hidden = true;
+  if (game) render(); else openSetup();
+}
+
+function start() {
+  store.set(SETUP.key, JSON.stringify(setup));
+  const names = gameNames(setup.players);
+  const players = setup.players.map((p, i) => ({ name: names[i], ai: p.ai }));
+  const [seed, dealer] = crypto.getRandomValues(new Uint32Array(2));
+  game = newGame({ players, target: setup.target, mustBeat: setup.mustBeat, seed, dealer: dealer % RULES.seats });
+  shown = null;
+  picked = [];
+  bidAmount = 0;
+  store.set(SETUP.saveKey, JSON.stringify(game));
+  closeSheets();
+}
+
+function drawRules() {
+  const M = RULES.meld;
+  const p = (t) => el('p', {}, t);
+  const h = (t) => el('h3', {}, t);
+  const melds = [
+    ['Run: A 10 K Q J of trump', M.run[1], M.run[2]], ['Royal marriage: K Q of trump', M.royalMarriage], ['Marriage: K Q of another suit', M.marriage], ['Dix: 9 of trump', M.dix],
+    ['Pinochle: Q♠ J♦', M.pinochle[1], M.pinochle[2]], ...M.around.map((a) => [`${a.name}: one in each suit`, a.points[1], a.points[2]]),
+  ];
+  $('rules-body').replaceChildren(
+    p(`48 cards: two each of A, 10, K, Q, J, 9 in four suits, ranked in that order (the ten beats the king). Everyone gets ${RULES.handSize}; ${RULES.kittySize} go to the kitty.`),
+    h('Bidding'), p(`Bids start at ${RULES.minBid} and rise by ${RULES.bidStep}. Pass and you are out. If nobody bids, the dealer must play for ${RULES.minBid}. The winner shows and takes the kitty, names trump, buries ${RULES.kittySize} cards and leads.`),
+    h('Meld'), p('Everyone lays down meld, counted for you. A card can count in melds of different kinds.'),
+    el('table', { cls: 'score' }, el('tr', {}, el('th', {}, ''), el('th', {}, 'One'), el('th', {}, 'Double')), ...melds.map(([n, a, b]) => el('tr', {}, el('td', {}, n), el('td', {}, String(a)), el('td', {}, b ? String(b) : '')))),
+    h('Tricks'), p('Follow suit if you can. If you can’t, you must play trump if you have one. When trump is led you must beat the best card if you can (New game can make that every lead). The first of two identical cards wins.'),
+    p(`Each ace, ten and king taken is worth ${RULES.counter}, and the last trick ${RULES.lastTrick}. Buried cards count for the bidder.`),
+    h('Scoring'), p('The bidder needs meld plus tricks to reach the bid, or loses the bid. The others keep what they make, but meld only counts if you take at least one trick. If the bidder reaches the target they win, even if someone else is higher.'),
+  );
+}
+
+$('new-btn').addEventListener('click', openSetup);
+$('setup-close').addEventListener('click', closeSheets);
+$('start').addEventListener('click', start);
+$('rules-btn').addEventListener('click', () => { clearTimeout(timer); drawRules(); $('rules').hidden = false; });
+$('rules-close').addEventListener('click', closeSheets);
+addEventListener('resize', () => { if (game) render(); });
+try {
+  if (game) render(); else openSetup();
+} catch { // a save that parses but can't be drawn: start over
+  game = null;
+  openSetup();
+}
+
+})();
+</script>
+</body>
+</html>
