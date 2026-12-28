@@ -4,5 +4,5 @@ tags: [game, mobile]              # from the index's config.tags; new tags lower
 what: "Three-handed pinochle on one device: pass and play, or up to two computer players; works offline"              # one line on what this is
 next: "J play-tests the house rules; host it so phones can install it offline"              # the next step
 active: false         # true pulls this repo's tasks into J's queue
-public: false         # informational; each sprint day's snapshot decides publishing
+public: true          # informational; each sprint day's snapshot decides publishing
 settings_done: false  # J sets the repo settings listed in CLAUDE.md, then this flips to true
