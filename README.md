@@ -1,21 +1,26 @@
-# PROJECT_NAME
+# Pinochle
 
-One line: what this does and who it's for.
+Three-handed pinochle on one device: pass and play for three people, or let the computer take up to two seats. Works offline.
 
 ## Run
 ```
-# exact commands from a clean clone
+node scripts/build.mjs
 ```
+No dependencies (Node 22+). It writes:
+- `dist/pinochle.html`: the whole game in one file that fetches nothing. Open it in a browser.
+- `dist/site/`: the same game plus a service worker. Served over https, it installs to a phone's home screen and opens with no connection after the first visit.
+
+The game in progress is saved on the device, so closing the page loses nothing.
 
 ## Test
 ```
-# exact test command (CI runs the same thing)
+node --test
 ```
 
 ## Deployed
-- Live: (link)
-- Day snapshot: `YYYY-MM-DD - Project` (frozen; never edited)
-- Living version: `live/Project.html` (updated by every later change)
+- Live: none yet (not hosted)
+- Day snapshot: `snapshots/2026-12-27 - Pinochle.html` (private) (frozen; never edited)
+- Living version: `live/Pinochle.html` (from the first later change)
 
 ## Ship a sprint day
 Set `project` in `sprint.config.json`, then freeze the day's page:
